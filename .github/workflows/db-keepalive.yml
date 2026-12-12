@@ -1,0 +1,32 @@
+name: DB keepalive
+
+# The free-tier database is paused after a period of inactivity, which takes the
+# API down. A login attempt for a non-existent account makes the API query the
+# users table; the expected answer is 401. Anything else fails the run.
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Query the database through the API
+        env:
+          URL: https://imnotkeril-portfolio-management-pro-api.hf.space/auth/login/json
+        run: |
+          for attempt in 1 2 3 4 5; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 60 \
+              -X POST "$URL" -H 'Content-Type: application/json' \
+              -d '{"email":"keepalive@example.com","password":"not-a-real-password"}') || true
+            echo "attempt $attempt: HTTP $code"
+            [ "$code" = "401" ] && exit 0
+            sleep 60
+          done
+          echo "API or database is not responding as expected"
+          exit 1
